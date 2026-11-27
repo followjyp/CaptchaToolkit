@@ -10,6 +10,7 @@
 ├── collect_captcha.py  # 验证码采集脚本
 ├── quick_ocr.py        # 验证码识别脚本
 ├── requirements.txt    # 项目依赖文件
+├── tests/              # pytest 测试（不需要访问网站）
 ├── saved_captcha/      # 验证码图片保存目录
 └── processed_captcha/  # 识别后的验证码保存目录
 ```
@@ -23,7 +24,7 @@ pip install -r requirements.txt
 
 #### 2. 安装 Tesseract-OCR
 
-安装时请记住安装路径，后续需要用于`quick_ocr.py`。
+`quick_ocr.py` 会自动查找 Tesseract（环境变量 `TESSERACT_CMD` → `PATH` → 常见安装路径）。如果装在其他位置，可用 `--tesseract /路径/tesseract` 指定。
 
 Windows:
 - 下载并安装 [Tesseract-OCR](https://github.com/UB-Mannheim/tesseract/wiki)
@@ -35,7 +36,7 @@ macOS:
   ```bash
   brew install tesseract
   ```
-- 默认安装路径为：`/usr/local/bin/tesseract`
+- 安装路径为 `/opt/homebrew/bin/tesseract`（Apple Silicon）或 `/usr/local/bin/tesseract`（Intel）
 
 ## 使用说明
 
@@ -44,15 +45,16 @@ macOS:
 
 Windows:
 ```bash
-"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="C:/Users/你的用户名/AppData/Local/Google/Chrome/User Data"
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="C:\chrome-captcha-profile"
 ```
 
 macOS:
 ```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --remote-debugging-port=9222 --user-data-dir="/Users/你的用户名/Library/Application Support/Google/Chrome"
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --remote-debugging-port=9222 --user-data-dir="$HOME/chrome-captcha-profile"
 ```
 请注意：
-- 请将路径中的 "你的用户名" 替换为实际的 Windows 用户名
+- **从 Chrome 136 起，`--user-data-dir` 指向 Chrome 默认资料目录时 `--remote-debugging-port` 会被忽略。** 请使用单独的目录（如 `~/chrome-captcha-profile` / `C:\chrome-captcha-profile`），并在该资料中重新登录一次。
+- 运行命令前先关闭正在使用该资料目录的 Chrome
 - 如果 Chrome 安装在其他位置，请相应修改路径
 
 进入Chrome浏览器，打开Melon Ticket - Global 网站，登陆并进入到购票弹窗页面，确保验证码图片可以正常显示。如下所示：
@@ -68,8 +70,11 @@ python collect_captcha.py
 - 连接到已打开的 Chrome 浏览器
 - 创建 saved_captcha 文件夹（如果不存在）
 - 等待用户按回车键开始采集
-- 自动采集 200 张验证码图片
-- 图片将保存在 saved_captcha 文件夹中
+- 找到显示验证码的窗口
+- 自动采集 200 张验证码图片（每 10 张暂停 30 秒，因为网站连续刷新约 12 次会弹窗警告）
+- 图片将保存在 saved_captcha 文件夹中，编号接着已有文件往下排，不会覆盖之前的图片
+
+可选参数：`--count`、`--batch`、`--pause`、`--delay`、`--port`、`--out`、`--yes`（见 `python collect_captcha.py -h`）。
 
 #### 3. 识别验证码（quick_ocr.py）
 运行识别脚本：
@@ -81,6 +86,8 @@ python quick_ocr.py
    - 读取 saved_captcha 中的图片
    - 对每张图片进行预处理和 OCR 识别
    - 将识别结果作为文件名，保存原图到 processed_captcha 文件夹
+
+可选参数：`--input`、`--output`、`--tesseract`（见 `python quick_ocr.py -h`）。
 
 ## 文件说明
 
@@ -97,16 +104,16 @@ python quick_ocr.py
 - 功能：识别验证码图片并重命名
 - 工作流程：
   1. 读取 saved_captcha 中的图片
-  2. 对图片进行预处理（添加白色背景、反色等）
+  2. 对图片进行预处理（添加白色背景、反色、去除 2 像素干扰线）
   3. 使用 Tesseract-OCR 识别文字
   4. 将原图以识别结果命名保存到 processed_captcha 文件夹
 
 ## 注意事项
 
 #### 运行环境要求：
-- Python 3.6 或更高版本
-- Chrome 浏览器
-- Windows 操作系统（其他系统需要修改相应路径）
+- Python 3.10 或更高版本（Selenium 4.54 的要求）
+- Chrome 浏览器（已用 Chrome 158 测试；Selenium Manager 会自动下载匹配的 ChromeDriver）
+- Windows、macOS 或 Linux
 
 #### 常见问题：
 - 如果提示 "未找到 Tesseract-OCR"，请检查安装路径
@@ -116,8 +123,14 @@ python quick_ocr.py
 #### 文件夹说明：
 - saved_captcha：存放原始验证码图片
 - processed_captcha：存放识别后的图片（使用识别文本命名）
-- temp：临时文件夹（程序运行时自动创建和删除）
 
+
+## 运行测试
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+测试只使用合成图片；未安装 Tesseract 时会跳过端到端 OCR 测试。
 
 ## 免责声明
 本工具仅供教育和研究目的使用。用户应遵守网站的服务条款以及相关法律法规。作者不对工具的滥用或使用后可能产生的任何后果负责。

@@ -1,0 +1,5 @@
+saved_captcha/
+processed_captcha/
+__pycache__/
+.pytest_cache/
+.venv/

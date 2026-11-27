@@ -10,6 +10,7 @@ This project is more suitable for quickly preparing datasets. For deep learning 
 ├── collect_captcha.py  # Captcha collection script
 ├── quick_ocr.py        # Captcha recognition script
 ├── requirements.txt    # Project dependencies
+├── tests/              # pytest tests (no website access needed)
 ├── saved_captcha/      # Directory for saving captcha images
 └── processed_captcha/  # Directory for processed captcha images
 ```
@@ -23,7 +24,7 @@ pip install -r requirements.txt
 
 #### 2. Install Tesseract-OCR
 
-Remember the installation path as it will be needed in `quick_ocr.py`.
+`quick_ocr.py` finds Tesseract automatically (`TESSERACT_CMD` env var → `PATH` → common install paths). If it lives somewhere else, pass `--tesseract /path/to/tesseract`.
 
 Windows:
 - Download and install [Tesseract-OCR](https://github.com/UB-Mannheim/tesseract/wiki)
@@ -34,7 +35,7 @@ macOS:
   ```bash
   brew install tesseract
   ```
-- Default installation path: `/usr/local/bin/tesseract`
+- Installed to `/opt/homebrew/bin/tesseract` (Apple Silicon) or `/usr/local/bin/tesseract` (Intel)
 
 ## Usage Instructions
 
@@ -43,16 +44,17 @@ Run the following command in terminal:
 
 Windows:
 ```bash
-"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="C:/Users/your_username/AppData/Local/Google/Chrome/User Data"
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="C:\chrome-captcha-profile"
 ```
 
 macOS:
 ```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --remote-debugging-port=9222 --user-data-dir="/Users/your_username/Library/Application Support/Google/Chrome"
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --remote-debugging-port=9222 --user-data-dir="$HOME/chrome-captcha-profile"
 ```
 
 Note:
-- Replace "your_username" with your actual username
+- **Since Chrome 136, `--remote-debugging-port` is ignored when `--user-data-dir` points at Chrome's default profile directory.** Use a separate directory (e.g. `~/chrome-captcha-profile` / `C:\chrome-captcha-profile`) and sign in once inside that profile.
+- Quit any Chrome already using that profile before running the command.
 - If Chrome is installed in a different location, modify the path accordingly
 
 Enter the Chrome browser, open the Melon Ticket - Global website, log in, and navigate to the ticket purchase popup page to ensure that the captcha image is displayed correctly.
@@ -68,8 +70,11 @@ The script will automatically:
 - Connect to the opened Chrome browser
 - Create saved_captcha folder (if it doesn't exist)
 - Wait for user to press Enter to start collection
-- Automatically collect 200 captcha images
-- Save images in the saved_captcha folder
+- Find the window that shows the captcha
+- Automatically collect 200 captcha images (10 per batch, then a 30 s pause, because the site warns after ~12 rapid refreshes)
+- Save images in the saved_captcha folder, numbering on from existing files instead of overwriting them
+
+Options: `--count`, `--batch`, `--pause`, `--delay`, `--port`, `--out`, `--yes` (see `python collect_captcha.py -h`).
 
 #### 3. Recognize Captchas (quick_ocr.py)
 Run the recognition script:
@@ -81,6 +86,8 @@ The script will automatically:
 - Read images from saved_captcha
 - Preprocess and perform OCR on each image
 - Save original images to processed_captcha folder with recognition results as names
+
+Options: `--input`, `--output`, `--tesseract` (see `python quick_ocr.py -h`).
 
 ## File Description
 
@@ -97,16 +104,16 @@ The script will automatically:
 - Function: Recognize captcha image content
 - Workflow:
   1. Read images from saved_captcha
-  2. Preprocess images (add white background, invert colors, etc.)
+  2. Preprocess images (add white background, invert colors, remove 2-px noise lines)
   3. Use Tesseract-OCR for text recognition
   4. Save original images to processed_captcha folder with recognition results as names
 
 ## Important Notes
 
 #### Environment Requirements:
-- Python 3.6 or higher
-- Chrome browser
-- Windows operating system (other systems need path modifications)
+- Python 3.10 or higher (required by Selenium 4.54)
+- Chrome browser (tested with Chrome 158; Selenium Manager downloads a matching ChromeDriver automatically)
+- Windows, macOS or Linux
 
 #### Common Issues:
 - If "Tesseract-OCR not found" appears, check installation path
@@ -116,8 +123,14 @@ The script will automatically:
 #### Folder Description:
 - saved_captcha: Stores original captcha images
 - processed_captcha: Stores processed images (named with recognized text)
-- temp: Temporary folder (automatically created and deleted during execution)
 
+
+## Running the Tests
+```bash
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+The tests use synthetic images only; the end-to-end OCR test is skipped when Tesseract is not installed.
 
 ## Disclaimer
 This tool is for educational and research purposes only. Users should comply with the website's terms of service and relevant laws and regulations. The authors are not responsible for any misuse or potential consequences of using this tool.
